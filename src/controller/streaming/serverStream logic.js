@@ -33,7 +33,7 @@ export default class serverPlayer {
             "--idle=yes",
             "--no-video",
             "--ao=alsa",
-            "--audio-device=alsa/plughw:1,0",
+            "--audio-device=alsa/hotify",
             `--input-ipc-server=${serverPlayer.socketPath}`
         ], {
             stdio: ["ignore", "pipe", "pipe"]
