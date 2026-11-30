@@ -391,6 +391,13 @@ class ApiClient {
     });
   }
 
+  async getRandomAutoplayNext(songId: string): Promise<{ success: boolean; hasNext: boolean; song?: Song }> {
+    return this.request('/streaming/autoplay/random', {
+      method: 'POST',
+      body: JSON.stringify({ songId }),
+    });
+  }
+
   // Get stream history API
   async getStreamHistory(page: number, length: number): Promise<{ success: boolean; message: string; result: any[] }> {
     return this.request('/streaming/history', {

@@ -172,6 +172,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const silentAudioRef = useRef<HTMLAudioElement | null>(null);
   const wakeLockRef = useRef<any>(null);
   const isAdvancingTrackRef = useRef(false);
+  const isFetchingAutoplayRef = useRef(false);
 
   // WebSocket for server player
   const wsRef = useRef<WebSocket | null>(null);
@@ -798,11 +799,38 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   // Next Track logic (incorporates Autoplay microservice endpoint)
   const nextTrack = async () => {
-    if (queue.length === 0) return;
+    if (queue.length === 0 && !(isShuffle && currentSong)) return;
 
     if (isRepeat) {
       seekTo(0);
       if (audioRef.current) audioRef.current.play().catch(console.warn);
+      return;
+    }
+
+    if (isShuffle && currentSong) {
+      if (isFetchingAutoplayRef.current) return;
+      isFetchingAutoplayRef.current = true;
+      try {
+        const randomRes = await api.getRandomAutoplayNext(currentSong._id);
+        if (randomRes && randomRes.success && randomRes.hasNext !== false && randomRes.song) {
+          const alreadyInQueue = queue.some(s => s._id === randomRes.song!._id);
+          const updatedQueue = alreadyInQueue ? queue : [...queue, randomRes.song];
+          playSong(randomRes.song, updatedQueue, activePlaylistId);
+          return;
+        }
+      } catch (err) {
+        console.warn('Random autoplay lookup failed:', err);
+      } finally {
+        isFetchingAutoplayRef.current = false;
+      }
+
+      if (queue.length > 0) {
+        const randomIndex = Math.floor(Math.random() * queue.length);
+        const fallbackSong = queue[randomIndex];
+        if (fallbackSong) {
+          playSong(fallbackSong, queue, activePlaylistId);
+        }
+      }
       return;
     }
 
@@ -830,10 +858,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
       // Default wraps around to start of queue
       nextIndex = 0;
-    }
-
-    if (isShuffle) {
-      nextIndex = Math.floor(Math.random() * queue.length);
     }
 
     const nextTrackSong = queue[nextIndex];
