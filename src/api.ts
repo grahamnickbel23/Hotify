@@ -49,6 +49,16 @@ export interface Song {
   createdAt?: string;
 }
 
+export interface HomeSongsResponse {
+  success?: boolean;
+  message?: string;
+  songs?: Song[];
+  data?: Song[];
+  result?: Song[];
+  lastSongId?: string | null;
+  hasMore?: boolean;
+}
+
 export interface Playlist {
   _id: string;
   name: string;
@@ -245,8 +255,12 @@ class ApiClient {
   }
 
   // Song Microservice API Calls
-  async getAllSongs(): Promise<{ songs: Song[] }> {
-    return this.request('/song/all');
+  async getHomeSongs(limit = 20, lastSongId?: string | null): Promise<HomeSongsResponse> {
+    const params = new URLSearchParams({ limit: String(limit) });
+    if (lastSongId) {
+      params.set('lastSongId', lastSongId);
+    }
+    return this.request(`/song/home?${params.toString()}`);
   }
 
   async getSongDetails(songId: string): Promise<{ success: boolean; message: string; songInfo: Song; song: Song; lyricsInfo?: LyricsInfo }> {

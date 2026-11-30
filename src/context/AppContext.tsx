@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useState, useEffect, useRef } from 'react';
-import type { UserProfile, Song, Playlist } from '../api';
+import type { UserProfile, Song, Playlist, HomeSongsResponse } from '../api';
 import { api } from '../api';
 import * as dashjs from 'dashjs';
 
@@ -27,8 +27,11 @@ interface AppContextType {
 
   // Library & Data
   songs: Song[];
+  songsLoading: boolean;
+  hasMoreSongs: boolean;
   playlists: Playlist[];
   refreshSongs: () => Promise<void>;
+  loadMoreSongs: () => Promise<void>;
   refreshPlaylists: () => Promise<void>;
 
   // Search State
@@ -95,6 +98,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   // Content Data
   const [songs, setSongs] = useState<Song[]>([]);
+  const [songsLoading, setSongsLoading] = useState(false);
+  const [hasMoreSongs, setHasMoreSongs] = useState(true);
+  const lastSongIdRef = useRef<string | null>(null);
+  const hasMoreSongsRef = useRef(true);
+  const isFetchingSongsRef = useRef(false);
+  const songsRequestVersionRef = useRef(0);
   const [playlists, setPlaylists] = useState<Playlist[]>([]);
 
   // Search State
@@ -228,6 +237,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setIsLoggedIn(false);
     setUserProfile(null);
     setAuthStep('login');
+    songsRequestVersionRef.current += 1;
+    isFetchingSongsRef.current = false;
+    lastSongIdRef.current = null;
+    hasMoreSongsRef.current = true;
+    setSongs([]);
+    setSongsLoading(false);
+    setHasMoreSongs(true);
     if (window.location.pathname !== '/') {
       window.history.replaceState({}, '', '/');
     }
@@ -417,16 +433,64 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   }, [userProfile?.audioOut]);
 
   // Data Refresh functions
-  const refreshSongs = async () => {
+  const fetchSongsBatch = async (append: boolean) => {
+    if (append) {
+      if (isFetchingSongsRef.current || !hasMoreSongsRef.current || !lastSongIdRef.current) {
+        return;
+      }
+    } else {
+      lastSongIdRef.current = null;
+      hasMoreSongsRef.current = true;
+      setHasMoreSongs(true);
+    }
+
+    const requestVersion = append ? songsRequestVersionRef.current : ++songsRequestVersionRef.current;
+    const cursor = append ? lastSongIdRef.current : null;
+    isFetchingSongsRef.current = true;
+    setSongsLoading(true);
+
     try {
-      const res = await api.getAllSongs();
-      // Handle responses containing either 'songs' or 'data' arrays
-      const songsList = res.songs || (res as any).data || [];
-      setSongs(songsList);
+      const res: HomeSongsResponse = await api.getHomeSongs(20, cursor);
+      if (requestVersion !== songsRequestVersionRef.current) return;
+
+      // Handle responses containing either 'songs', 'data', or 'result' arrays
+      const songsList = res.songs || res.data || res.result || [];
+      if (append) {
+        if (songsList.length > 0) {
+          setSongs(prev => {
+            const existingIds = new Set(prev.map(s => s._id));
+            const newSongs = songsList.filter(s => !existingIds.has(s._id));
+            return newSongs.length > 0 ? [...prev, ...newSongs] : prev;
+          });
+        }
+      } else {
+        setSongs(songsList);
+      }
+
+      const rawCursor = res.lastSongId;
+      const nextCursor = rawCursor !== undefined && rawCursor !== null && rawCursor !== '' ? String(rawCursor) : null;
+      const nextHasMore = Boolean(res.hasMore) && nextCursor !== null;
+      lastSongIdRef.current = nextCursor;
+      hasMoreSongsRef.current = nextHasMore;
+      setHasMoreSongs(nextHasMore);
     } catch (err) {
-      console.error('Error fetching songs:', err);
+      if (requestVersion !== songsRequestVersionRef.current) return;
+      console.error(append ? 'Error fetching more songs:' : 'Error fetching songs:', err);
+      if (!append) {
+        hasMoreSongsRef.current = false;
+        setHasMoreSongs(false);
+      }
+    } finally {
+      if (requestVersion === songsRequestVersionRef.current) {
+        isFetchingSongsRef.current = false;
+        setSongsLoading(false);
+      }
     }
   };
+
+  const refreshSongs = () => fetchSongsBatch(false);
+
+  const loadMoreSongs = () => fetchSongsBatch(true);
 
   const refreshPlaylists = async () => {
     try {
@@ -1062,8 +1126,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       handleLoginSuccess,
       logout,
       songs,
+      songsLoading,
+      hasMoreSongs,
       playlists,
       refreshSongs,
+      loadMoreSongs,
       refreshPlaylists,
       searchQuery,
       setSearchQuery,

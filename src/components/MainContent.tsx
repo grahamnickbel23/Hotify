@@ -32,9 +32,11 @@ export const MainContent: React.FC = () => {
     selectedSongId,
     setSelectedSongId,
     songs,
+    songsLoading,
     playlists,
     refreshPlaylists,
     refreshSongs,
+    loadMoreSongs,
     playSong,
     currentSong,
     setShuffle,
@@ -800,9 +802,11 @@ export const MainContent: React.FC = () => {
 
   return (
     <div className="main-view" style={{ flex: 1 }} onScroll={(e) => {
-      if (activeSection === 'history') {
-        const target = e.currentTarget;
-        if (target.scrollHeight - target.scrollTop - target.clientHeight < 150) {
+      const target = e.currentTarget;
+      if (target.scrollHeight - target.scrollTop - target.clientHeight < 150) {
+        if (activeSection === 'home') {
+          loadMoreSongs();
+        } else if (activeSection === 'history') {
           loadMoreHistory();
         }
       }
@@ -816,7 +820,11 @@ export const MainContent: React.FC = () => {
           <div>
             <h1 className="page-title" style={{ marginBottom: '24px' }}>{getGreeting()}</h1>
 
-            {songs.length === 0 ? (
+            {songsLoading && songs.length === 0 ? (
+              <div style={{ textAlign: 'center', padding: '48px', color: 'var(--text-secondary)' }}>
+                Loading songs...
+              </div>
+            ) : songs.length === 0 ? (
               <div style={{
                 textAlign: 'center',
                 padding: '48px',
@@ -1002,6 +1010,11 @@ export const MainContent: React.FC = () => {
                     })}
                   </tbody>
                 </table>
+                {songsLoading && (
+                  <div style={{ textAlign: 'center', padding: '16px', color: 'var(--text-secondary)', fontSize: '0.9rem' }}>
+                    Loading more songs...
+                  </div>
+                )}
               </div>
             )}
           </div>
