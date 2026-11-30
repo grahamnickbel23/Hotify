@@ -53,7 +53,7 @@ export default class song {
     }
 
     // get lyrics
-    static lyricsFetch (req, res) {
+    static lyricsFetch(req, res) {
         // will be the controller for the lyrics
     }
 
@@ -117,12 +117,12 @@ export default class song {
 
         // cheak if the song exisit
         let song = null;
-        if (songId) { 
-            song = await songModel.findById(songId); 
-        } else if (songName) { 
-            song = await songModel.findOne({ title: songName }); 
+        if (songId) {
+            song = await songModel.findById(songId);
+        } else if (songName) {
+            song = await songModel.findOne({ title: songName });
         }
-        
+
         if (!song) return res.status(404).json({ success: false, message: "song not found" });
         const songData = song.toObject();
 
@@ -132,7 +132,7 @@ export default class song {
         songData.uploadedBy = [firstName, middeleName, lastName].filter(Boolean).join(" ");
 
         // search lyrics 
-       const lyrics = await lyricsModel.findOne({ songId: song._id });
+        const lyrics = await lyricsModel.findOne({ songId: song._id });
 
         // return ok if all ok
         return res.status(200).json({
@@ -182,6 +182,65 @@ export default class song {
             success: true,
             message: "songs fetched successfully",
             count: enrichedSongs.length,
+            data: enrichedSongs
+        });
+    }
+
+
+    // hot loading controller
+    static async listAllPaginated(req, res) {
+
+        // min 1, max 50, default 20 song / request 
+        const limit = Math.min(Math.max(parseInt(req.query.limit, 10) || 20, 1), 50);
+
+        let query = {};
+        if (req.query.lastSongId) {
+
+            // get the last song retuen error if wrong
+            const lastSong = await songModel.findById(req.query.lastSongId).select("createdAt _id").lean();
+            if (!lastSong) return res.status(400).json({ success: false, message: "Invalid lastSongId"});
+
+            // send rest of the song who's upload time is older than the lastSong
+            query = {
+                createdAt: { $lt: lastSong.createdAt }
+            };
+        }
+
+        // run the quesry and join other models togather
+        // here 1st we run the quesry, 2nd we reorder them, 3rd we see if more songs are there & 4th is optimizer
+        const songs = await songModel.find(query)
+            .sort({ createdAt: -1, _id: -1 })
+            .limit(limit + 1)
+            .lean();
+
+        // cheak if more song has retured, if yes sliced the remaining
+        const hasMore = songs.length > limit;
+        const batch = songs.slice(0, limit);
+
+        const enrichedSongs = await Promise.all(
+            batch.map(async (song) => {
+                const profileInfo = await songApi.profile(song.uploadedBy);
+
+                if (profileInfo.success) {
+                    const { firstName, middeleName, lastName } = profileInfo.profile;
+
+                    song.uploadedBy = [firstName, middeleName, lastName]
+                        .filter(Boolean)
+                        .join(" ");
+                }
+
+                return song;
+            })
+        );
+
+        return res.status(200).json({
+            success: true,
+            message: "songs fetched successfully",
+            count: enrichedSongs.length,
+            hasMore,
+            lastSongId: batch.length
+                ? batch[batch.length - 1]._id
+                : null,
             data: enrichedSongs
         });
     }

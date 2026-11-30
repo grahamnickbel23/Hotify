@@ -63,6 +63,17 @@ route.get("/mob/all",
     genPerser('access_token', 'accessToken'), adminAuth,
     asyncHandler(song.listAll, "listing all songs in the system"));
 
+// hot loading
+route.get("/home",
+    genPerser('access_token', 'accessToken'), adminAuth,
+    asyncHandler(song.listAllPaginated, "returning requested song list"));
+
+// hot loading mobile
+route.get("/mob/home",
+    (req, res, next) => {req.format = 'token', next()}, 
+    genPerser('access_token', 'accessToken'), adminAuth,
+    asyncHandler(song.listAllPaginated, "returning requested song list"));
+
 // list songs by admin account
 route.get("/all/admin",
     genPerser('access_token', 'accessToken'), adminAuth,
