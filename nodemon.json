@@ -1,0 +1,9 @@
+{
+  "watch": ["index.js", "src", "connectDB.js", "publicKey.js"],
+  "ignore": [
+    "media/**",
+    "uploads/**",
+    "node_modules/**"
+  ],
+  "ext": "js,mjs,cjs,json"
+}
