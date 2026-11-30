@@ -1,5 +1,6 @@
 import fs from "fs";
 import path from "path";
+import mongoose from "mongoose";
 import songModel from "../../model/song Model.js";
 import playlistModel from "../../model/playlist Model.js";
 import playStateModel from "../../model/playState Model.js";
@@ -71,23 +72,23 @@ export default class stream {
 
         // get the incoming data and rturn error for missing data
         const { songId, currentPosition, duration } = req.body;
-        if ( !songId || currentPosition === undefined || duration === undefined )  return res.status(400).json({ success: false, message: "missing requred information" });
+        if (!songId || currentPosition === undefined || duration === undefined) return res.status(400).json({ success: false, message: "missing requred information" });
 
         // return error after normalization if any
         const position = Number(currentPosition);
         const songDuration = Number(duration);
-        if ( Number.isNaN(position) || Number.isNaN(songDuration)) return res.status(400).json({ success: false, message: "invalid position or duration" });
-    
+        if (Number.isNaN(position) || Number.isNaN(songDuration)) return res.status(400).json({ success: false, message: "invalid position or duration" });
+
 
         // save the data into mongo db after normalization
         const completed = position >= songDuration * 0.95;
         const playbackState = await playStateModel.findOneAndUpdate({ user: req.accessToken.userId, song: songId },
-                {
-                    $set: { lastPosition: position, duration: songDuration, lastPlayedAt: new Date(), completed },
-                    $max: { maxPositionReached: position }
-                },
-                { upsert: true, new: true, setDefaultsOnInsert: true }
-            );
+            {
+                $set: { lastPosition: position, duration: songDuration, lastPlayedAt: new Date(), completed },
+                $max: { maxPositionReached: position }
+            },
+            { upsert: true, new: true, setDefaultsOnInsert: true }
+        );
 
         // if all ok return ok
         return res.status(200).json({
@@ -102,19 +103,19 @@ export default class stream {
         // get the info
         const { playlistId, songId } = req.body;
         if (!playlistId || !songId) return res.status(400).json({ success: false, message: "missing information" });
-        
+
         // cheak if the playlist exisit
         const playlist = await playlistModel.findById(playlistId).populate("songs.songId");
         if (!playlist) return res.status(404).json({ success: false, message: "playlist not found" });
-        
+
         // find inde of the song
-        const index = playlist.songs.findIndex( song => song.songId._id.toString() === songId );
+        const index = playlist.songs.findIndex(song => song.songId._id.toString() === songId);
         if (index === -1) return res.status(404).json({ success: false, message: "song not found in playlist" });
-        
+
         // get the id of the next song
         const nextSong = playlist.songs[index + 1];
         if (!nextSong) return res.status(200).json({ success: true, hasNext: false });
-        
+
         // return ok if all ok
         return res.status(200).json({
             success: true,
@@ -123,36 +124,85 @@ export default class stream {
         });
     }
 
-    // get stream history
-    static async history(req, res) {
+    // random recommendation autoplay
+    static async recommendRandom(req, res) {
 
-    let { length, page } = req.body;
+        const { songId } = req.body;
+        const userId = req.accessToken.userId;
 
-    length = Number(length) || 7;
-    page = Number(page) || 1;
+        // 24 hours ago
+        const cutoff = new Date(Date.now() - 24 * 60 * 60 * 1000);
 
-    const historyInfo = await streamHistoryModel
-        .find({ user: req.accessToken.userId })
-        .sort({ createdAt: -1 })
-        .skip((page - 1) * length)
-        .limit(length)
-        .populate({
-            path: "song",
-            select: "title firstSinger"
-        });
+        // get recently played songs
+        const recentHistory = await streamHistoryModel.find({
+            user: userId,
+            createdAt: { $gte: cutoff }
+        }).select("song").lean();
 
-    if (historyInfo.length === 0) {
+        // extract song IDs
+        const recentSongIds = recentHistory.map(entry => entry.song);
+
+        // also exclude the currently playing song
+        if (songId) recentSongIds.push(new mongoose.Types.ObjectId(songId));
+
+        // randomly select a song from the remaining catalogue
+        const recommendedSong = await songModel.aggregate([
+            {
+                $match: {
+                    _id: { $nin: recentSongIds }
+                }
+            },
+            {
+                $sample: { size: 1 }
+            }
+        ]);
+
+        // no eligible songs remaining
+        if (!recommendedSong.length) {
+            return res.status(200).json({
+                success: true,
+                hasNext: false,
+                message: "No songs available for recommendation"
+            });
+        }
+
         return res.status(200).json({
             success: true,
-            message: "No listening history found",
-            result: []
+            hasNext: true,
+            song: recommendedSong[0]
         });
     }
 
-    return res.status(200).json({
-        success: true,
-        message: "Successfully fetched user history",
-        result: historyInfo
-    });
-}
+    // get stream history
+    static async history(req, res) {
+
+        let { length, page } = req.body;
+
+        length = Number(length) || 7;
+        page = Number(page) || 1;
+
+        const historyInfo = await streamHistoryModel
+            .find({ user: req.accessToken.userId })
+            .sort({ createdAt: -1 })
+            .skip((page - 1) * length)
+            .limit(length)
+            .populate({
+                path: "song",
+                select: "title firstSinger"
+            });
+
+        if (historyInfo.length === 0) {
+            return res.status(200).json({
+                success: true,
+                message: "No listening history found",
+                result: []
+            });
+        }
+
+        return res.status(200).json({
+            success: true,
+            message: "Successfully fetched user history",
+            result: historyInfo
+        });
+    }
 }

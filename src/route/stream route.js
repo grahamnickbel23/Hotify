@@ -47,6 +47,16 @@ route.get("/mob/autoplay",
     genPerser('access_token', 'accessToken'),
     asyncHandler(stream.autoPlay, "getting auto play suggestion"));
 
+// random auto play
+route.post("/autoplay/random",
+    genPerser('access_token', 'accessToken'),
+    asyncHandler(stream.recommendRandom, "getting random auto suggestion"));
+
+route.post("/mob/autoplay/random",
+    (req, res, next) => {req.format = 'token', next()}, 
+    genPerser('access_token', 'accessToken'),
+    asyncHandler(stream.recommendRandom, "getting random auto suggestion"));
+
 // stream history
 route.post("/history", 
     genPerser('access_token', 'accessToken'),
