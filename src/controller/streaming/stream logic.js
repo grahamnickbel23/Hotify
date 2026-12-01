@@ -149,6 +149,7 @@ export default class stream {
         const recommendedSong = await songModel.aggregate([
             {
                 $match: {
+                    songLanguage: currentSong.songLanguage,
                     _id: { $nin: recentSongIds }
                 }
             },
