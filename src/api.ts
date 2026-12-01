@@ -38,7 +38,7 @@ export interface Song {
   secondSinger?: string;
   musicLabel?: string;
   length?: number;
-  language?: string;
+  songLanguage?: string;
   originCountry?: string;
   uploadedBy?: string;
   albumName?: string;

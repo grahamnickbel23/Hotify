@@ -207,7 +207,7 @@ export const MainContent: React.FC = () => {
     actor: '',
     sourceUrl: '',
     assetUrl: '',
-    language: '',
+    songLanguage: '',
     originCountry: ''
   });
 
@@ -224,7 +224,7 @@ export const MainContent: React.FC = () => {
       actor: (detailedSong.actor && detailedSong.actor.length > 0) ? detailedSong.actor.join(', ') : '',
       sourceUrl: detailedSong.sourceUrl || '',
       assetUrl: detailedSong.assetUrl || '',
-      language: detailedSong.language || '',
+      songLanguage: detailedSong.songLanguage || '',
       originCountry: detailedSong.originCountry || ''
     });
     setIsEditModalOpen(true);
@@ -270,7 +270,7 @@ export const MainContent: React.FC = () => {
       addIfChanged('movieName', editFormData.movieName, detailedSong.movieName || '');
       addIfChanged('sourceUrl', editFormData.sourceUrl, detailedSong.sourceUrl || '');
       addIfChanged('assetUrl', editFormData.assetUrl, detailedSong.assetUrl || '');
-      addIfChanged('language', editFormData.language, detailedSong.language || '');
+      addIfChanged('songLanguage', editFormData.songLanguage, detailedSong.songLanguage || '');
       addIfChanged('originCountry', editFormData.originCountry, detailedSong.originCountry || '');
 
       const origOtherSinger = (detailedSong.otherSinger && detailedSong.otherSinger.length > 0) ? detailedSong.otherSinger.join(', ') : '';
@@ -600,7 +600,7 @@ export const MainContent: React.FC = () => {
       formData.append('assetUrl', songAssetUrl.trim());
     }
     if (songLanguage.trim()) {
-      formData.append('language', songLanguage.trim());
+      formData.append('songLanguage', songLanguage.trim());
     }
     if (songOriginCountry.trim()) {
       formData.append('originCountry', songOriginCountry.trim());
@@ -1764,8 +1764,8 @@ export const MainContent: React.FC = () => {
                     {/* Language */}
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', alignItems: 'center' }}>
                       <span style={{ fontSize: '0.8rem', textTransform: 'uppercase', fontWeight: 600, color: 'var(--text-muted)' }}>Language</span>
-                      <span style={{ fontSize: '0.95rem', fontWeight: 600, color: detailedSong.language ? 'var(--text-main)' : 'var(--text-secondary)' }}>
-                        {detailedSong.language || 'None'}
+                      <span style={{ fontSize: '0.95rem', fontWeight: 600, color: detailedSong.songLanguage ? 'var(--text-main)' : 'var(--text-secondary)' }}>
+                        {detailedSong.songLanguage || 'None'}
                       </span>
                     </div>
 
@@ -2223,8 +2223,8 @@ export const MainContent: React.FC = () => {
                         </label>
                         <input
                           type="text"
-                          value={editFormData.language}
-                          onChange={(e) => handleEditFormChange('language', e.target.value)}
+                          value={editFormData.songLanguage}
+                          onChange={(e) => handleEditFormChange('songLanguage', e.target.value)}
                           style={{
                             backgroundColor: '#242424',
                             border: '1px solid rgba(255, 255, 255, 0.08)',

@@ -21,7 +21,7 @@ export const UploadModal: React.FC<UploadModalProps> = ({ isOpen, onClose }) => 
   const [actor, setActor] = useState('');
   const [sourceUrl, setSourceUrl] = useState('');
   const [assetUrl, setAssetUrl] = useState('');
-  const [language, setLanguage] = useState('');
+  const [songLanguage, setSongLanguage] = useState('');
   const [originCountry, setOriginCountry] = useState('');
   const [songFile, setSongFile] = useState<File | null>(null);
 
@@ -76,8 +76,8 @@ export const UploadModal: React.FC<UploadModalProps> = ({ isOpen, onClose }) => 
     if (assetUrl.trim()) {
       formData.append('assetUrl', assetUrl.trim());
     }
-    if (language.trim()) {
-      formData.append('language', language.trim());
+    if (songLanguage.trim()) {
+      formData.append('songLanguage', songLanguage.trim());
     }
     if (originCountry.trim()) {
       formData.append('originCountry', originCountry.trim());
@@ -354,8 +354,8 @@ export const UploadModal: React.FC<UploadModalProps> = ({ isOpen, onClose }) => 
               <label className="spotify-label" style={{ marginBottom: 0 }}>Language</label>
               <input 
                 type="text" 
-                value={language} 
-                onChange={(e) => setLanguage(e.target.value)} 
+                value={songLanguage} 
+                onChange={(e) => setSongLanguage(e.target.value)} 
                 className="spotify-input"
                 style={{ marginBottom: 0 }}
                 placeholder="e.g. Hindi"
