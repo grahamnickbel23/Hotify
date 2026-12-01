@@ -33,7 +33,7 @@ const songSchema = new mongoose.Schema({
         min: 0
     },
 
-    language: String,
+    songLanguage: String,
     originCountry: String,
 
     uploadedBy:{

@@ -87,7 +87,7 @@ export default class song {
 
             "length",
 
-            "language",
+            "songLanguage",
             "originCountry"
         ];
 
@@ -97,7 +97,7 @@ export default class song {
         });
 
         // save the info
-        const updatedInfo = { [fieldName]: info };
+        const updatedInfo = { $set: { [fieldName]: info } };
         song = await songModel.findByIdAndUpdate(songId, updatedInfo, { new: true });
 
         // return ok if all ok
