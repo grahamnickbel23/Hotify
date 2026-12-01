@@ -100,6 +100,8 @@ export const MainContent: React.FC = () => {
   // };
 
   const getDuration = (song: Song) => {
+    const len = Number(song.length);
+    if (Number.isFinite(len) && len > 0) return len;
     if (song.duration) return song.duration;
     if (song.audioLength) {
       return song.audioLength > 1000 ? song.audioLength / 1000 : song.audioLength;
@@ -793,10 +795,14 @@ export const MainContent: React.FC = () => {
     }
   };
 
-  const formatDuration = (secs?: number) => {
-    if (!secs) return '3:15';
-    const m = Math.floor(secs / 60);
-    const s = Math.floor(secs % 60);
+  const formatDuration = (secs?: number | null) => {
+    if (secs === null || secs === undefined) return 'Duration unavailable';
+    const numericSecs = Number(secs);
+    if (!Number.isFinite(numericSecs) || numericSecs <= 0) return 'Duration unavailable';
+    const totalSeconds = Math.floor(numericSecs);
+    if (totalSeconds <= 0) return 'Duration unavailable';
+    const m = Math.floor(totalSeconds / 60);
+    const s = totalSeconds % 60;
     return `${m}:${s < 10 ? '0' : ''}${s}`;
   };
 
@@ -1780,7 +1786,7 @@ export const MainContent: React.FC = () => {
                     {/* Duration */}
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', alignItems: 'center' }}>
                       <span style={{ fontSize: '0.8rem', textTransform: 'uppercase', fontWeight: 600, color: 'var(--text-muted)' }}>Duration</span>
-                      <span style={{ fontSize: '0.95rem', fontWeight: 600, color: 'var(--text-main)' }}>{formatDuration(getDuration(detailedSong))}</span>
+                      <span style={{ fontSize: '0.95rem', fontWeight: 600, color: detailedSong.length ? 'var(--text-main)' : 'var(--text-secondary)' }}>{formatDuration(detailedSong.length)}</span>
                     </div>
 
                     {/* Audio Format */}
