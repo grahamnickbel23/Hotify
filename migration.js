@@ -1,14 +1,12 @@
-
 import mongoose from "mongoose";
 import path from "path";
 import fs from "fs/promises";
 import dotenv from "dotenv";
 
-import songModel from "./src/model/song Model.js"; // Adjust this path
+import songModel from "./src/model/song Model.js";
 
 dotenv.config();
 
-// Use the same MongoDB connection string as your application
 const MONGO_URI = process.env.MONGO_URL;
 
 // Convert ISO 8601 duration into seconds
@@ -35,7 +33,7 @@ function parseDuration(duration) {
     );
 }
 
-// Extract media presentation duration from MPD
+// Extract duration from MPD
 function extractDuration(mpdContent) {
     const match = mpdContent.match(
         /<MPD\b[^>]*\bmediaPresentationDuration\s*=\s*["']([^"']+)["']/i
@@ -47,38 +45,42 @@ function extractDuration(mpdContent) {
 }
 
 async function migrate() {
+
     if (!MONGO_URI) {
-        throw new Error("MONGO_URI is missing from environment variables");
+        throw new Error("MONGO_URL is missing from environment variables");
     }
 
     await mongoose.connect(MONGO_URI);
 
     console.log("Connected to MongoDB");
 
-    // Only songs whose length is missing or zero
+    // Fetch ONLY songs without a valid existing duration
     const songs = await songModel.find({
         $or: [
             { length: { $exists: false } },
             { length: null },
             { length: 0 }
         ]
-    }).select("_id title url length").lean();
+    })
+    .select("_id title url length")
+    .lean();
 
-    console.log(`Found ${songs.length} songs requiring migration`);
+    console.log(`Found ${songs.length} songs without duration`);
 
     let updated = 0;
     let failed = 0;
     let skipped = 0;
 
     for (const song of songs) {
+
         try {
+
             if (!song.url) {
                 console.log(`[SKIP] ${song.title}: Missing URL`);
                 skipped++;
                 continue;
             }
 
-            // Follow the same folder extraction as your manifest controller
             const songFolder = song.url.split("/")[2];
 
             if (!songFolder) {
@@ -98,22 +100,36 @@ async function migrate() {
 
             const duration = extractDuration(mpdContent);
 
-            if (duration === null) {
-                console.log(`[SKIP] ${song.title}: Duration not found in MPD`);
+            if (duration === null || !Number.isFinite(duration) || duration <= 0) {
+                console.log(`[SKIP] ${song.title}: Invalid or missing duration`);
                 skipped++;
                 continue;
             }
 
-            await songModel.updateOne(
-                { _id: song._id },
-                { $set: { length: duration } }
+            // Double-check before updating: never overwrite an existing duration
+            const result = await songModel.updateOne(
+                {
+                    _id: song._id,
+                    $or: [
+                        { length: { $exists: false } },
+                        { length: null },
+                        { length: 0 }
+                    ]
+                },
+                {
+                    $set: { length: duration }
+                }
             );
 
-            console.log(
-                `[UPDATED] ${song.title}: ${duration.toFixed(2)} seconds`
-            );
-
-            updated++;
+            if (result.modifiedCount === 1) {
+                console.log(
+                    `[UPDATED] ${song.title}: ${duration.toFixed(2)} seconds`
+                );
+                updated++;
+            } else {
+                console.log(`[SKIP] ${song.title}: Duration already populated`);
+                skipped++;
+            }
 
         } catch (error) {
             console.error(`[FAILED] ${song.title}: ${error.message}`);
@@ -133,6 +149,7 @@ async function migrate() {
 
 migrate().catch(async error => {
     console.error("Migration error:", error);
+
     await mongoose.disconnect();
     process.exitCode = 1;
 });
